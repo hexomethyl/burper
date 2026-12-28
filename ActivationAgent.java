@@ -29,6 +29,8 @@ public final class ActivationAgent {
     private static final String EDITION_OWNER = "burp/api/montoya/core/BurpSuiteEdition";
     private static final String EDITION_DESC = "()L" + EDITION_OWNER + ";";
     private static final byte[] EDITION_MARKER = "BurpSuiteEdition".getBytes(StandardCharsets.US_ASCII);
+    private static final String FEATURE_GATE = "burp/Zdl5";
+    private static final String FEATURE_GATE_DESC = "(Lburp/Zjgd;)Z";
 
     private ActivationAgent() {}
 
@@ -173,7 +175,11 @@ public final class ActivationAgent {
         @Override
         public byte[] transform(ClassLoader classLoader, String className, Class<?> classBeingRedefined,
                 ProtectionDomain protectionDomain, byte[] classfileBuffer) throws IllegalClassFormatException {
-            if (className == null || !targets.contains(className)) {
+            if (className == null) {
+                return null;
+            }
+            boolean featureGate = FEATURE_GATE.equals(className);
+            if (!featureGate && !targets.contains(className)) {
                 return null;
             }
             try {
@@ -181,15 +187,22 @@ public final class ActivationAgent {
                 new ClassReader(classfileBuffer).accept(cn, 0);
                 boolean changed = false;
                 for (MethodNode method : cn.methods) {
+                    if (featureGate) {
+                        if (!FEATURE_GATE_DESC.equals(method.desc)
+                                || (method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) {
+                            continue;
+                        }
+                        clearMethod(method);
+                        method.instructions.add(new InsnNode(Opcodes.ICONST_1));
+                        method.instructions.add(new InsnNode(Opcodes.IRETURN));
+                        changed = true;
+                        continue;
+                    }
                     if (!desc.equals(method.desc)
                             || (method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) {
                         continue;
                     }
-                    method.instructions.clear();
-                    method.tryCatchBlocks.clear();
-                    method.localVariables = null;
-                    method.visibleLocalVariableAnnotations = null;
-                    method.invisibleLocalVariableAnnotations = null;
+                    clearMethod(method);
                     method.instructions.add(
                             new FieldInsnNode(Opcodes.GETSTATIC, brand, proField, "L" + brand + ";"));
                     method.instructions.add(new InsnNode(Opcodes.ARETURN));
@@ -205,5 +218,13 @@ public final class ActivationAgent {
                 throw new RuntimeException("[activation] transform failed for " + className, e);
             }
         }
+    }
+
+    private static void clearMethod(MethodNode method) {
+        method.instructions.clear();
+        method.tryCatchBlocks.clear();
+        method.localVariables = null;
+        method.visibleLocalVariableAnnotations = null;
+        method.invisibleLocalVariableAnnotations = null;
     }
 }
