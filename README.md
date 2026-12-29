@@ -4,11 +4,9 @@ Standalone activation agent for Burp Suite Desktop. It configures the Burp user 
 
 ## Build
 
+Requires JDK 25.
+
 ```sh
 mkdir -p out
-javac \
-    --add-exports java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED \
-    --add-exports java.base/jdk.internal.org.objectweb.asm.tree=ALL-UNNAMED \
-    -d out \
-    ActivationAgent.java
+javac -d out ActivationAgent.java
 ```
